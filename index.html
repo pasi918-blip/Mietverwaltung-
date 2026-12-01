@@ -101,8 +101,11 @@ async function openFile(id){try{const b=await fget(id);if(!b)return alert("Datei
 async function thumbs(){for(const i of document.querySelectorAll("img[data-fid]")){try{const b=await fget(i.dataset.fid);if(b)i.src=URL.createObjectURL(b)}catch(e){}}}
 let yr=new Date().getFullYear(),sh="";const inS=id=>!sh||inH(id,sh);
 /* Rendering */
-function tabsO(){const o=((S.set||{}).order||[]).filter(k=>TABS.some(t=>t[0]==k)),all=[...new Set([...o,...TABS.map(t=>t[0])])];return all.map(k=>TABS.find(t=>t[0]==k))}
-function moveTab(k,d){let o=tabsO().map(t=>t[0]);const i=o.indexOf(k),j=i+d;if(j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]];S.set=S.set||{};S.set.order=o;save();rr()}
+const hid=k=>k!="set"&&((S.set||{}).hidden||["moves"]).includes(k);
+function tabsO(){return tabsA().filter(t=>!hid(t[0]))}
+function togTab(k){S.set=S.set||{};const h0=S.set.hidden||["moves"];S.set.hidden=h0.includes(k)?h0.filter(x=>x!=k):[...h0,k];save();rr()}
+function tabsA(){const o=((S.set||{}).order||[]).filter(k=>TABS.some(t=>t[0]==k)),all=[...new Set([...o,...TABS.map(t=>t[0])])];return all.map(k=>TABS.find(t=>t[0]==k))}
+function moveTab(k,d){let o=tabsA().map(t=>t[0]);const i=o.indexOf(k),j=i+d;if(j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]];S.set=S.set||{};S.set.order=o;save();rr()}
 function nav(){document.getElementById("nav").innerHTML=tabsO().map(([k,l])=>`<button class="${k==tab?"on":""}" onclick="tab='${k}';render()">${l}</button>`).join("")}
 function filt(){return S.units.length?`<select onchange="fu=this.value;render()"><option value="">Alle Wohnungen</option>${S.houses.map(x=>`<option value="h:${x.id}" ${fu=="h:"+x.id?"selected":""}>Haus ${h(x.name)} (alle)</option>`).join("")}${S.units.map(u=>`<option value="${u.id}" ${fu==u.id?"selected":""}>${h(un(u.id))}</option>`).join("")}</select>`:""}
 function render(){applySet();nav();const m=document.getElementById("main");
@@ -252,7 +255,7 @@ function setView(){const c=S.set||{};
  <h2>Schriftgröße</h2>${seg("fs",[[90,"Klein"],[100,"Normal"],[115,"Groß"],[130,"Sehr groß"]],100)}
  <h2>Ansicht</h2>${seg("dense",[[0,"Normal"],[1,"Kompakt"]],0)}
  <h2>Seitenbreite</h2>${seg("w",[["s","Schmal"],["n","Normal"],["w","Breit"]],"n")}
- <h2>Reihenfolge der Reiter</h2>${tabsO().map(([k,l],i,a)=>`<div class="card row" style="align-items:center;padding:6px 12px"><div class="t">${l}</div><div class="acts"><button class="b" ${i?"":"disabled"} onclick="moveTab('${k}',-1)" aria-label="nach oben">▲</button><button class="b" ${i<a.length-1?"":"disabled"} onclick="moveTab('${k}',1)" aria-label="nach unten">▼</button></div></div>`).join("")}<div class="bar"><button class="b" onclick="S.set.order=null;save();rr()">Reihenfolge zurücksetzen</button></div>
+ <h2>Reihenfolge der Reiter</h2>${tabsA().map(([k,l],i,a)=>`<div class="card row" style="align-items:center;padding:6px 12px"><div class="t" style="${hid(k)?"opacity:.5":""}">${l}${hid(k)?" (ausgeblendet)":""}</div><div class="acts">${k=="set"?"":`<button class="b" onclick="togTab('${k}')">${hid(k)?"Einblenden":"Ausblenden"}</button>`}<button class="b" ${i?"":"disabled"} onclick="moveTab('${k}',-1)" aria-label="nach oben">▲</button><button class="b" ${i<a.length-1?"":"disabled"} onclick="moveTab('${k}',1)" aria-label="nach unten">▼</button></div></div>`).join("")}<div class="bar"><button class="b" onclick="S.set.order=null;S.set.hidden=null;save();rr()">Reihenfolge und Reiter zurücksetzen</button></div>
  <h2>Teilmonate bei Mieterwechsel</h2><div class="cr"><label style="flex:1 1 140px">Ganzer Monat ab … Tagen<input type="number" min="1" max="31" value="${c.t1??20}" onchange="setS('t1',+this.value)"></label><label style="flex:1 1 140px">Halber Monat ab … Tagen<input type="number" min="1" max="31" value="${c.t2??10}" onchange="setS('t2',+this.value)"></label></div><div class="s">Gezählt werden die Tage, die ein Mieter im Ein- oder Auszugsmonat dort wohnt. Zusammen ergeben beide Mieter höchstens einen Monat.</div>
  <div class="bar" style="margin-top:18px"><button class="b d" onclick="S.set={};save();rr()">Zurücksetzen</button></div>
  <div class="s">Die Einstellungen gelten nur auf diesem Gerät und sind in der Sicherung enthalten.</div>`}
