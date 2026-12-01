@@ -83,9 +83,9 @@ meters:{t:"Zählerstand",file:1,f:[["unit","Wohnung oder Haus","unit",1],["type"
  sort:(a,b)=>b.date.localeCompare(a.date),title:r=>un(r.unit)+" · "+r.type,
  sub:r=>{const p=S.meters.filter(m=>m.unit==r.unit&&m.type==r.type&&(m.nr||"")==(r.nr||"")&&m.id!=r.id&&m.date<=r.date).sort((a,b)=>b.date.localeCompare(a.date))[0];
   return fd(r.date)+": "+Number(r.val).toLocaleString("de-DE")+(r.nr?" (Zähler "+r.nr+")":"")+(p?"\nVerbrauch seit "+fd(p.date)+": "+(r.val-p.val).toLocaleString("de-DE",{maximumFractionDigits:3}):"")+(r.note?"\n"+r.note:"")}},
-moves:{t:"Ein-/Auszug",f:[["unit","Wohnung","unit",1],["kind","Art","sel",1,["Einzug","Auszug"]],["date","Datum","date",1],["who","Mieter (bei Auszug: der ausziehende Mieter)","text"],["rent","Kaltmiete des neuen Mieters (€/Monat, nur Einzug)","number"],["nk","Nebenkosten-Vorauszahlung (€/Monat)","number"],["mw","Zählerstand Wasser kalt (m³) am Wechseltag","number"],["mh","Zählerstand Heizung (kWh) am Wechseltag","number"],["ms","Zählerstand Strom (kWh)","number"],["mg","Zählerstand Gas (m³)","number"],["prot","Übergabeprotokoll / Zustand","area"],["keys","Schlüssel übergeben/zurück","text"],["dep","Kaution zurückgezahlt / erhalten","text"]],
+moves:{t:"Ein-/Auszug",f:[["unit","Wohnung","unit",1],["kind","Art","sel",1,["Einzug","Auszug"]],["date","Datum","date",1],["who","Mieter (bei Auszug: der ausziehende Mieter)","text"],["rent","Kaltmiete des neuen Mieters (€/Monat, nur Einzug)","number"],["nk","Nebenkosten-Vorauszahlung (€/Monat)","number"],["persons","Personen im Haushalt (nur Einzug)","number"],["mw","Zählerstand Wasser kalt (m³) am Wechseltag","number"],["mh","Zählerstand Heizung (kWh) am Wechseltag","number"],["ms","Zählerstand Strom (kWh)","number"],["mg","Zählerstand Gas (m³)","number"],["prot","Übergabeprotokoll / Zustand","area"],["keys","Schlüssel übergeben/zurück","text"],["dep","Kaution zurückgezahlt / erhalten","text"]],
  sort:(a,b)=>b.date.localeCompare(a.date),title:r=>r.kind+": "+un(r.unit),
- sub:r=>[fd(r.date)+(r.who?" · "+r.who:""),r.keys&&"Schlüssel: "+r.keys,r.dep&&"Kaution: "+r.dep,r.nk&&"NK-Vorauszahlung: "+eur(r.nk)+" / Monat",mvz(r)&&"Zählerstände: "+mvz(r),r.prot].filter(Boolean).join("\n")},
+ sub:r=>[fd(r.date)+(r.who?" · "+r.who:""),r.keys&&"Schlüssel: "+r.keys,r.dep&&"Kaution: "+r.dep,r.nk&&"NK-Vorauszahlung: "+eur(r.nk)+" / Monat",r.persons&&"Personen: "+r.persons,mvz(r)&&"Zählerstände: "+mvz(r),r.prot].filter(Boolean).join("\n")},
 docs:{t:"Dokument",file:1,f:[["title","Titel","text",1],["unit","Wohnung","unit"],["cat","Kategorie","sel",1,["Mietvertrag","Übergabeprotokoll","Nebenkostenabrechnung","Rechnung","Versicherung","Schriftverkehr","Sonstiges"]],["date","Datum","date"],["note","Notizen","area"]],
  sort:(a,b)=>(b.date||"").localeCompare(a.date||""),title:r=>r.title,sub:r=>[r.cat+(r.unit?" · "+un(r.unit):"")+(r.date?" · "+fd(r.date):""),r.fname&&"Datei: "+r.fname,r.note].filter(Boolean).join("\n")},
 tasks:{t:"Aufgabe",file:1,f:[["title","Was ist zu tun?","text",1],["unit","Wohnung","unit"],["kind","Art","sel",1,["To-do","Wartung","Reparatur"]],["status","Status","sel",1,["offen","in Arbeit","erledigt"]],["due","Fällig am","date"],["who","Handwerker / Zuständig","text"],["cost","Kosten (€)","number"],["note","Dokumentation / Notizen","area"]],
@@ -101,15 +101,22 @@ async function openFile(id){try{const b=await fget(id);if(!b)return alert("Datei
 async function thumbs(){for(const i of document.querySelectorAll("img[data-fid]")){try{const b=await fget(i.dataset.fid);if(b)i.src=URL.createObjectURL(b)}catch(e){}}}
 let yr=new Date().getFullYear(),sh="";const inS=id=>!sh||inH(id,sh);
 /* Rendering */
-function nav(){document.getElementById("nav").innerHTML=TABS.map(([k,l])=>`<button class="${k==tab?"on":""}" onclick="tab='${k}';render()">${l}</button>`).join("")}
+function tabsO(){const o=((S.set||{}).order||[]).filter(k=>TABS.some(t=>t[0]==k)),all=[...new Set([...o,...TABS.map(t=>t[0])])];return all.map(k=>TABS.find(t=>t[0]==k))}
+function moveTab(k,d){let o=tabsO().map(t=>t[0]);const i=o.indexOf(k),j=i+d;if(j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]];S.set=S.set||{};S.set.order=o;save();rr()}
+function nav(){document.getElementById("nav").innerHTML=tabsO().map(([k,l])=>`<button class="${k==tab?"on":""}" onclick="tab='${k}';render()">${l}</button>`).join("")}
 function filt(){return S.units.length?`<select onchange="fu=this.value;render()"><option value="">Alle Wohnungen</option>${S.houses.map(x=>`<option value="h:${x.id}" ${fu=="h:"+x.id?"selected":""}>Haus ${h(x.name)} (alle)</option>`).join("")}${S.units.map(u=>`<option value="${u.id}" ${fu==u.id?"selected":""}>${h(un(u.id))}</option>`).join("")}</select>`:""}
 function render(){applySet();nav();const m=document.getElementById("main");
  if(tab=="home")m.innerHTML=home();else if(tab=="pay")m.innerHTML=payView();else if(tab=="year")m.innerHTML=yearView();else if(tab=="abr")m.innerHTML=abrView();else if(tab=="set")m.innerHTML=setView();else m.innerHTML=list(tab);window.scrollTo(0,0);thumbs()}
 function list(k){LH=null;const c=SEC[k];let rows=S[k].slice();if(k=="meters"&&my)rows=rows.filter(r=>r.date.slice(0,4)==my);if(k=="oil"||k=="units"){if(fu.startsWith("h:"))rows=rows.filter(r=>r.house==fu.slice(2))}else if(k!="houses"&&fu)rows=rows.filter(r=>fu.startsWith("h:")?inH(r.unit,fu.slice(2)):r.unit==fu);if(c.sort)rows.sort(c.sort);if(k=="units")rows.sort((a,b)=>un(a.id).localeCompare(un(b.id)));if(k!="houses")rows.sort((a,b)=>hn(hOf(k,a)).localeCompare(hn(hOf(k,b))));
  const need=k!="units"&&k!="houses"&&k!="oil"&&!S.units.length;
  return `<div class="bar">${k!="houses"?filt():""}${k=="meters"?mybar():""}${k=="units"?uybar():""}<button class="b p" onclick="${need?"alert('Bitte zuerst eine Wohnung anlegen.')":`edit('${k}')`}">+ ${c.t}</button></div>`+
- (rows.length?rows.map(r=>hd(k,r)+`<div class="card"><div class="row"><div><div class="t">${h(c.title(r))}</div>${c.tag?c.tag(r):""}<div class="s">${h(c.sub(r))}</div>${r.fid?(/\.(jpe?g|png|gif|webp)$/i.test(r.fname||"")?`<img class="th" data-fid="${r.fid}" alt="Foto" onclick="openFile('${r.fid}')">`:`<button class="b" style="margin-top:8px" onclick="openFile('${r.fid}')">Datei öffnen</button>`):""}</div>
+ (rows.length?rows.map(r=>hd(k,r)+`<div class="card"><div class="row"><div><div class="t">${h(c.title(r))}</div>${c.tag?c.tag(r):""}<div class="s">${h(c.sub(r))}</div>${k=="units"?tblock(r):""}${r.fid?(/\.(jpe?g|png|gif|webp)$/i.test(r.fname||"")?`<img class="th" data-fid="${r.fid}" alt="Foto" onclick="openFile('${r.fid}')">`:`<button class="b" style="margin-top:8px" onclick="openFile('${r.fid}')">Datei öffnen</button>`):""}</div>
  <div class="acts">${k=="tasks"&&r.status!="erledigt"?`<button class="b" onclick="done('${r.id}')">Erledigt</button>`:""}<button class="b" onclick="edit('${k}','${r.id}')">Ändern</button></div></div></div>`).join(""):`<div class="empty">${k=="units"?"Noch keine Wohnung. Lege mit „+ Wohnung“ deine erste an.":"Noch keine Einträge."}</div>`)}
+function tmoves(u){const y=uy;let ms=S.moves.filter(m=>m.unit==u.id&&m.date).sort((a,b)=>a.date.localeCompare(b.date));if(y){const bf=ms.filter(m=>m.date<y+"-01-01").pop();ms=ms.filter(m=>m.date.slice(0,4)==y);if(bf&&bf.kind=="Einzug")ms.unshift(bf)}return ms}
+function tblock(u){const ms=tmoves(u),oc=uy?occ4(u,+uy):[];
+ const rows=ms.map(m=>`<div class="row" style="margin-top:6px;gap:8px"><div class="s" style="margin:0">${m.kind} ${fd(m.date)} · ${h(m.who||"?")}${m.persons?" · "+m.persons+" Pers.":""}${m.nk?" · NK "+eur(m.nk):""}</div><button class="b" style="padding:3px 10px" onclick="edit('moves','${m.id}')">Ändern</button></div>`).join("");
+ const mo=oc.length?`<div class="s" style="margin-top:6px">${uy?"Mieter "+uy+": ":""}${oc.map(x=>h(x.n||"?")+" ("+fm(x.mo)+" Mon.)").join(" → ")}</div>`:"";
+ return `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--ln)">${mo}${rows||`<div class="s">Keine Ein-/Auszüge ${uy||""}</div>`}<div class="bar" style="margin:8px 0 0"><button class="b" onclick="edit('moves',null,{unit:'${u.id}',kind:'Einzug'})">+ Einzug</button><button class="b" onclick="edit('moves',null,{unit:'${u.id}',kind:'Auszug'})">+ Auszug</button></div></div>`}
 function done(id){const r=S.tasks.find(x=>x.id==id);r.status="erledigt";save();render()}
 function payView(){const us=S.units.filter(u=>u.rent>0);const key=u=>month+"|"+u.id;
  const paid=us.filter(u=>S.pay[key(u)]&&S.pay[key(u)].ok);const soll=us.reduce((a,u)=>a+Number(u.rent),0),ist=paid.reduce((a,u)=>a+Number(u.rent),0);
@@ -245,25 +252,27 @@ function setView(){const c=S.set||{};
  <h2>Schriftgröße</h2>${seg("fs",[[90,"Klein"],[100,"Normal"],[115,"Groß"],[130,"Sehr groß"]],100)}
  <h2>Ansicht</h2>${seg("dense",[[0,"Normal"],[1,"Kompakt"]],0)}
  <h2>Seitenbreite</h2>${seg("w",[["s","Schmal"],["n","Normal"],["w","Breit"]],"n")}
+ <h2>Reihenfolge der Reiter</h2>${tabsO().map(([k,l],i,a)=>`<div class="card row" style="align-items:center;padding:6px 12px"><div class="t">${l}</div><div class="acts"><button class="b" ${i?"":"disabled"} onclick="moveTab('${k}',-1)" aria-label="nach oben">▲</button><button class="b" ${i<a.length-1?"":"disabled"} onclick="moveTab('${k}',1)" aria-label="nach unten">▼</button></div></div>`).join("")}<div class="bar"><button class="b" onclick="S.set.order=null;save();rr()">Reihenfolge zurücksetzen</button></div>
  <h2>Teilmonate bei Mieterwechsel</h2><div class="cr"><label style="flex:1 1 140px">Ganzer Monat ab … Tagen<input type="number" min="1" max="31" value="${c.t1??20}" onchange="setS('t1',+this.value)"></label><label style="flex:1 1 140px">Halber Monat ab … Tagen<input type="number" min="1" max="31" value="${c.t2??10}" onchange="setS('t2',+this.value)"></label></div><div class="s">Gezählt werden die Tage, die ein Mieter im Ein- oder Auszugsmonat dort wohnt. Zusammen ergeben beide Mieter höchstens einen Monat.</div>
  <div class="bar" style="margin-top:18px"><button class="b d" onclick="S.set={};save();rr()">Zurücksetzen</button></div>
  <div class="s">Die Einstellungen gelten nur auf diesem Gerät und sind in der Sicherung enthalten.</div>`}
 const dd=(a,b)=>(Date.parse(b)-Date.parse(a))/864e5+1,mons=(a,b)=>Math.max(0,Math.round(dd(a,b)/365*120)/10),prevDay=d=>new Date(Date.parse(d)-864e5).toISOString().slice(0,10);
 const pBase=u=>+(u.persons||((u.note||"").match(/Belegung: (\d+) Personen/)||[])[1]||1);
 function pchg(u){return String(u.pchg||"").split("\n").map(l=>l.match(/(\d{4})-(\d{1,2})\D+(\d+)/)).filter(Boolean).map(m=>({ym:m[1]+"-"+m[2].padStart(2,"0"),n:+m[3]})).sort((a,b)=>a.ym.localeCompare(b.ym))}
-function pAt(u,y,m){const k=y+"-"+String(m).padStart(2,"0");let n=pBase(u);pchg(u).forEach(c=>{if(c.ym<=k)n=c.n});return n}
+function pAt(u,y,m){const k=y+"-"+String(m).padStart(2,"0");const ev=pchg(u).slice();S.moves.filter(x=>x.unit==u.id&&x.kind=="Einzug"&&x.date&&x.persons!==""&&x.persons!=null).forEach(x=>ev.push({ym:x.date.slice(0,7),n:+x.persons}));ev.sort((a,b)=>a.ym.localeCompare(b.ym));let n=pBase(u);ev.forEach(c=>{if(c.ym<=k)n=c.n});return n}
+function pT(u,y,m,o){const k=y+"-"+String(m).padStart(2,"0"),has=o&&o.p!==""&&o.p!=null;let n=has?+o.p:pBase(u);const st=has?String(o.st||"").slice(0,7):"";pchg(u).forEach(c=>{if(c.ym<=k&&c.ym>=st)n=c.n});return n}
 const pm=(u,y)=>{let s=0;for(let m=1;m<=12;m++)s+=pAt(u,y,m);return s};
 function pline(u){const c=pchg(u);return c.length?"Personen: "+pBase(u)+" "+c.map(x=>"(ab "+x.ym.slice(5)+"/"+x.ym.slice(0,4)+": "+x.n+")").join(" "):""}
 function occFromMoves(u,y){const ev=S.moves.filter(m=>m.unit==u.id&&m.date).sort((a,b)=>a.date.localeCompare(b.date));if(!ev.some(m=>m.date.slice(0,4)==String(y)))return null;
  const s=y+"-01-01",e=y+"-12-31",iv=[],T1=+((S.set||{}).t1)||20,T2=+((S.set||{}).t2)||10;let cur=null;const before=ev.filter(m=>m.date<s).pop();
- if(before&&before.kind=="Einzug")cur={n:before.who||"",st:s,nk:before.nk};
+ if(before&&before.kind=="Einzug")cur={n:before.who||"",st:s,nk:before.nk,p:before.persons};
  else if(!before){const f=ev.find(m=>m.date>=s);if(f&&f.kind=="Auszug")cur={n:f.who||u.tenant||"",st:s,nk:f.nk}}
  const close=d=>{if(cur){iv.push({...cur,en:d});cur=null}};
- ev.filter(m=>m.date>=s&&m.date<=e).forEach(m=>{if(m.kind=="Auszug")close(m.date);else{close(prevDay(m.date));cur={n:m.who||"",st:m.date,nk:m.nk}}});
+ ev.filter(m=>m.date>=s&&m.date<=e).forEach(m=>{if(m.kind=="Auszug")close(m.date);else{close(prevDay(m.date));cur={n:m.who||"",st:m.date,nk:m.nk,p:m.persons}}});
  close(e);
  const W=iv.map(o=>{const r=[];for(let m=0;m<12;m++){const p=String(m+1).padStart(2,"0"),dim=new Date(y,m+1,0).getDate(),a=y+"-"+p+"-01",b=y+"-"+p+"-"+String(dim).padStart(2,"0"),st=o.st>a?o.st:a,en=o.en<b?o.en:b;if(st>en){r.push(0);continue}const d=dd(st,en);r.push(d>=dim||d>=T1?1:d>=T2?.5:0)}return r});
  for(let m=0;m<12;m++){const t=W.reduce((s,r)=>s+r[m],0);if(t>1)W.forEach(r=>r[m]/=t)}
- return iv.map((o,i)=>({n:o.n,mo:Math.round(W[i].reduce((s,x)=>s+x,0)*100)/100,pre:"",nk:o.nk,st:o.st,en:o.en,pm:W[i].reduce((s,x,m)=>s+x*pAt(u,y,m+1),0)}))}
+ return iv.map((o,i)=>({n:o.n,mo:Math.round(W[i].reduce((s,x)=>s+x,0)*100)/100,pre:"",nk:o.nk,st:o.st,en:o.en,pm:W[i].reduce((s,x,m)=>s+x*pT(u,y,m+1,o),0)}))}
 function occ4(u,y){const d=occFromMoves(u,y);if(d)return d;const a=S.abr[u.house+"|"+y];if(a&&a.occ&&a.occ[u.id])return a.occ[u.id].map(o=>({n:o.n,mo:+o.mo}));
  const ev=S.moves.filter(m=>m.unit==u.id&&m.date&&m.date<y+"-01-01").sort((a,b)=>a.date.localeCompare(b.date)),l=ev[ev.length-1];if(l)return l.kind=="Einzug"?[{n:l.who||"",mo:12}]:[];return u.tenant?[{n:u.tenant,mo:12}]:[]}
 let uy=String(new Date().getFullYear());
@@ -283,7 +292,7 @@ function mtabIv(uid,st,en){const g={};S.meters.filter(m=>m.unit==uid).forEach(m=
 function mvz(r){return [["Wasser",r.mw,"m³"],["Heizung",r.mh,"kWh"],["Strom",r.ms,"kWh"],["Gas",r.mg,"m³"]].filter(x=>x[1]!==""&&x[1]!=null).map(x=>x[0]+" "+fm(x[1])+" "+x[2]).join(", ")}
 function moveMeters(r){[["mw","Wasser kalt"],["mh","Heizung"],["ms","Strom"],["mg","Gas"]].forEach(([f,t])=>{const id="mv-"+r.id+"-"+f;S.meters=S.meters.filter(m=>m.id!=id);if(r[f]!==""&&r[f]!=null&&r.date)S.meters.push({id,unit:r.unit,type:t,nr:"",date:r.date,val:+r[f],note:r.kind+" "+(r.who||"")})})}
 /* Formular */
-function edit(k,id){const c=SEC[k],r=id?S[k].find(x=>x.id==id):{};if(!id&&k=="meters")r.date=today();if(!id&&(k=="moves"||k=="oil"))r.date=today();if(!id&&k=="tasks")r.status="offen";if(!id&&k=="nka")r.year=new Date().getFullYear()-1;if(!id&&fu&&k!="units")r.unit=fu;
+function edit(k,id,pre){const c=SEC[k],r=id?S[k].find(x=>x.id==id):{};if(!id&&k=="meters")r.date=today();if(!id&&(k=="moves"||k=="oil"))r.date=today();if(!id&&k=="tasks")r.status="offen";if(!id&&k=="nka")r.year=new Date().getFullYear()-1;if(!id&&fu&&k!="units")r.unit=fu;if(!id&&pre)Object.assign(r,pre);
  const fld=([n,l,t,req,o])=>{const v=r[n]??"",rq=req?"required":"";let i;
   if(t=="area")i=`<textarea name="${n}">${h(v)}</textarea>`;
   else if(t=="sel")i=`<select name="${n}" ${rq}>${o.map(x=>`<option ${x==v?"selected":""}>${x}</option>`).join("")}</select>`;
