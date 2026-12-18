@@ -176,7 +176,7 @@ function carry(){const y=+my;if(!y)return;const g={};S.meters.filter(m=>m.date.s
  save();my=String(y+1);render();alert(n+" Anfangsstände für "+(y+1)+" angelegt."+(o?"\n"+o+" davon ohne Endstand zum 31.12. "+y+" (der letzte Stand des Jahres wurde genommen, bitte prüfen).":""))}
 function A(){const k=ah+"|"+ay;const a=S.abr[k]=S.abr[k]||{};a.costs=a.costs||[];a.mo=a.mo||{};a.pre=a.pre||{};return a}
 function cons(uid,type,yy){const g={};S.meters.filter(m=>m.unit==uid&&m.type==type).forEach(m=>{(g[m.nr||""]=g[m.nr||""]||[]).push(m)});let t=0;Object.values(g).forEach(a=>{a.sort((x,z)=>x.date.localeCompare(z.date));const iy=a.filter(m=>m.date.slice(0,4)==String(yy));if(!iy.length)return;const s=(iy.find(m=>m.date==yy+"-01-01")||a.filter(m=>m.date<yy+"-01-01").pop()||iy[0]);t+=iy[iy.length-1].val-s.val});return t}
-function occ(u){const a=A();if(a.occ&&a.occ[u.id])return a.occ[u.id];const d=occFromMoves(u,ay);if(d)return d;return[{n:u.tenant||"",mo:a.mo[u.id]!=null?+a.mo[u.id]:12,pre:a.pre[u.id]!=null?a.pre[u.id]:""}]}
+function occ(u){const a=A();if(a.occ&&a.occ[u.id])return a.occ[u.id];const d=occFromMoves(u,ay);if(d)return d;const lo=laterOcc(u,ay);if(lo)return[{...lo[0],pre:a.pre[u.id]!=null?a.pre[u.id]:""}];return[{n:u.tenant||"",mo:a.mo[u.id]!=null?+a.mo[u.id]:12,pre:a.pre[u.id]!=null?a.pre[u.id]:""}]}
 function occW(uid){const a=A();if(!a.occ)a.occ={};if(!a.occ[uid])a.occ[uid]=occ(S.units.find(x=>x.id==uid)).map(x=>({...x}));return a.occ[uid]}
 function calc(){const a=A(),us=S.units.filter(u=>u.house==ah);
  const pe=u=>+(u.persons||((u.note||"").match(/Belegung: (\d+) Personen/)||[])[1]||1);
@@ -268,6 +268,7 @@ function pAt(u,y,m){const k=y+"-"+String(m).padStart(2,"0");const ev=pchg(u).sli
 function pT(u,y,m,o){const k=y+"-"+String(m).padStart(2,"0"),has=o&&o.p!==""&&o.p!=null;let n=has?+o.p:pBase(u);const st=has?String(o.st||"").slice(0,7):"";pchg(u).forEach(c=>{if(c.ym<=k&&c.ym>=st)n=c.n});return n}
 const pm=(u,y)=>{let s=0;for(let m=1;m<=12;m++)s+=pAt(u,y,m);return s};
 function pline(u){const c=pchg(u);return c.length?"Personen: "+pBase(u)+" "+c.map(x=>"(ab "+x.ym.slice(5)+"/"+x.ym.slice(0,4)+": "+x.n+")").join(" "):""}
+function laterOcc(u,y){const ev=S.moves.filter(m=>m.unit==u.id&&m.date).sort((a,b)=>a.date.localeCompare(b.date));if(!ev.length||ev.some(m=>m.date<y+"-01-01"))return null;const f=ev.find(m=>m.date>y+"-12-31");return f&&f.kind=="Auszug"&&f.who&&ev.some(m=>m.kind=="Einzug"&&m.date>f.date)?[{n:f.who,mo:12,pre:"",nk:f.nk}]:null}
 function occFromMoves(u,y){const ev=S.moves.filter(m=>m.unit==u.id&&m.date).sort((a,b)=>a.date.localeCompare(b.date));if(!ev.some(m=>m.date.slice(0,4)==String(y)))return null;
  const s=y+"-01-01",e=y+"-12-31",iv=[],T1=+((S.set||{}).t1)||20,T2=+((S.set||{}).t2)||10;let cur=null;const before=ev.filter(m=>m.date<s).pop();
  if(before&&before.kind=="Einzug")cur={n:before.who||"",st:s,nk:before.nk,p:before.persons};
@@ -279,7 +280,7 @@ function occFromMoves(u,y){const ev=S.moves.filter(m=>m.unit==u.id&&m.date).sort
  for(let m=0;m<12;m++){const t=W.reduce((s,r)=>s+r[m],0);if(t>1)W.forEach(r=>r[m]/=t)}
  return iv.map((o,i)=>({n:o.n,mo:Math.round(W[i].reduce((s,x)=>s+x,0)*100)/100,pre:"",nk:o.nk,st:o.st,en:o.en,pm:W[i].reduce((s,x,m)=>s+x*pT(u,y,m+1,o),0)}))}
 function occ4(u,y){const d=occFromMoves(u,y);if(d)return d;const a=S.abr[u.house+"|"+y];if(a&&a.occ&&a.occ[u.id])return a.occ[u.id].map(o=>({n:o.n,mo:+o.mo}));
- const ev=S.moves.filter(m=>m.unit==u.id&&m.date&&m.date<y+"-01-01").sort((a,b)=>a.date.localeCompare(b.date)),l=ev[ev.length-1];if(l)return l.kind=="Einzug"?[{n:l.who||"",mo:12}]:[];return u.tenant?[{n:u.tenant,mo:12}]:[]}
+ const ev=S.moves.filter(m=>m.unit==u.id&&m.date&&m.date<y+"-01-01").sort((a,b)=>a.date.localeCompare(b.date)),l=ev[ev.length-1];if(l)return l.kind=="Einzug"?[{n:l.who||"",mo:12}]:[];const lo=laterOcc(u,y);if(lo)return[{n:lo[0].n,mo:12}];return u.tenant?[{n:u.tenant,mo:12}]:[]}
 let uy=String(new Date().getFullYear());
 function tn(u){if(!uy)return [u.tenant?"Mieter: "+u.tenant:"leer / kein Mieter",wechsel(u)].filter(Boolean).join("\n");const o=occ4(u,+uy);return o.length?(o.length>1?"Mieterwechsel ":"Mieter ")+uy+": "+o.map(x=>(x.n||"?")+(o.length>1?" ("+fm(x.mo)+" Mon.)":"")).join(" → "):"Leerstand "+uy}
 function uybar(){const ys=new Set([String(new Date().getFullYear())]);S.moves.forEach(m=>{if(m.date)ys.add(m.date.slice(0,4))});Object.keys(S.abr||{}).forEach(k=>ys.add(k.split("|")[1]));return `<select onchange="uy=this.value;render()"><option value="">Alle Jahre</option>${[...ys].sort().reverse().map(y=>`<option ${uy==y?"selected":""}>${y}</option>`).join("")}</select>`}
